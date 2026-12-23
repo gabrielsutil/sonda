@@ -62,7 +62,7 @@ namespace Sonda
         public void Mudar(Estado s) { St = s; Desde = DateTime.Now; }
 
         // usado só pela sonda, uma rodada por vez
-        internal Task<IPAddress> Dns; internal DateTime DnsAte;
+        internal Task<IPAddress> Dns; internal DateTime DnsAte; internal Task<string> Reverso;
 
         public string Servidor => Tipo == Tipo.Http ? new Uri(Endereco).Host.Trim('[', ']')
             : Tipo == Tipo.Tcp ? Endereco.Substring(0, Endereco.LastIndexOf(':')).Trim('[', ']') : Endereco;
@@ -175,10 +175,11 @@ namespace Sonda
         public readonly Config Cfg;
         public List<Host> Hosts = new List<Host>();
         public int Rodada;
+        public bool Varredura;         // teste de subnet: busca o nome de quem responde e não registra endereço vazio
         public readonly DateTime[] Tempos = new DateTime[Host.N];
         public Sessao(Config c) { Cfg = c; }
 
-        public class Res { public float Ms = -1; public string Motivo = "Sem resposta", Mac; public IPAddress Ip; public bool? Porta; }
+        public class Res { public float Ms = -1; public string Motivo = "Sem resposta", Mac, Nome; public IPAddress Ip; public bool? Porta; }
 
         public async Task<List<Mudanca>> Rodar()
         {
@@ -189,7 +190,7 @@ namespace Sonda
                 var res = await Task.WhenAll(alvo.Select(h => Task.Run(async () =>
                 {
                     await vaga.WaitAsync().ConfigureAwait(false);
-                    try { return await Rede.Testar(h, Cfg.TempoLimite, porta, vez).ConfigureAwait(false); }
+                    try { return await Rede.Testar(h, Cfg.TempoLimite, porta, vez, Varredura).ConfigureAwait(false); }
                     catch (Exception e) { return new Res { Motivo = Rede.Raiz(e).Message }; }
                     finally { vaga.Release(); }
                 })));
@@ -209,6 +210,7 @@ namespace Sonda
                 if (r.Ip != null) h.Ip = r.Ip;
                 if (r.Ms >= 0) { if (h.Primeira < 0) h.Primeira = Rodada; } else if (r.Ms < 0) h.Motivo = r.Motivo;
                 if (porta != Cfg.Porta) h.PortaAberta = null; else if (r.Porta != null) h.PortaAberta = r.Porta;
+                if (r.Nome != null && h.Nome == h.Endereco) { h.Nome = r.Nome; h.Sujo?.Invoke(); }
                 if (!string.IsNullOrEmpty(r.Mac) && r.Mac != h.Mac) { h.Mac = r.Mac; h.Sujo?.Invoke(); }
             }
             Rodada++;
@@ -292,7 +294,7 @@ namespace Sonda
 
         public static Exception Raiz(Exception e) { while (e.InnerException != null) e = e.InnerException; return e; }
 
-        public static async Task<Sessao.Res> Testar(Host h, int limite, int porta, bool vez)
+        public static async Task<Sessao.Res> Testar(Host h, int limite, int porta, bool vez, bool nomear = false)
         {
             var r = new Sessao.Res();
             r.Ip = await Resolver(h, limite).ConfigureAwait(false);
@@ -318,7 +320,32 @@ namespace Sonda
             if (porta > 0 && (vez || h.PortaAberta == null || (r.Ms < 0 && h.PortaAberta == true)))
                 r.Porta = await Tcp(r.Ip, porta, limite).ConfigureAwait(false);
             if (r.Ms >= 0 && (h.Mac == "" || !h.Visto)) r.Mac = Mac(r.Ip);
+            if (nomear && h.Nome == h.Endereco && (r.Ms >= 0 || r.Porta == true)) r.Nome = await NomeDe(h, r.Ip, limite).ConfigureAwait(false);
             return r;
+        }
+
+        /// <summary>Nome pelo DNS reverso, ou null. Se demorar mais que o limite, a próxima rodada aproveita a mesma consulta.</summary>
+        static async Task<string> NomeDe(Host h, IPAddress ip, int limite)
+        {
+            // thread própria: a consulta bloqueia por segundos e seguraria o pool usado pelos pings
+            if (h.Reverso == null) h.Reverso = Task.Factory.StartNew(() =>
+            {
+                try { var n = Dns.GetHostEntry(ip).HostName; return Leitor.NomeOk(n) ? n : null; }
+                catch (SocketException) { return null; }
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            await Task.WhenAny(h.Reverso, Task.Delay(limite)).ConfigureAwait(false);
+            return h.Reverso.IsCompleted ? h.Reverso.Result : null;
+        }
+
+        /// <summary>Subnet da placa que tem gateway, para sugerir na tela; vazio se não houver.</summary>
+        public static string SubnetLocal()
+        {
+            var u = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up).Select(n => n.GetIPProperties())
+                .Where(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)))
+                .SelectMany(p => p.UnicastAddresses).FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+            if (u == null) return "";
+            Leitor.Subnet(u.Address + "/" + (u.PrefixLength < 22 ? 24 : u.PrefixLength), out var rede, out _);   // redes maiores passam do limite
+            return rede ?? "";
         }
 
         static async Task<IPAddress> Resolver(Host h, int limite)

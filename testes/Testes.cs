@@ -34,6 +34,14 @@ static class Testes
         Igual("010.0.0.1", "[10.0.0.1|10.0.0.1|Icmp|||]");
         Igual("a&calc", " E1:Endereço não reconhecido");
 
+        string Sub(string t) { var l = Leitor.Subnet(t, out var rede, out var erro); return erro ?? $"{rede} {l.Count} {l[0].Endereco} {l.Last().Endereco}"; }
+        foreach (var t in new[] {
+            ("192.168.1.57/24", "192.168.1.0/24 254 192.168.1.1 192.168.1.254"), (" 10.0.3.9/22 ", "10.0.0.0/22 1022 10.0.0.1 10.0.3.254"),
+            ("10.0.0.5/32", "10.0.0.5/32 1 10.0.0.5 10.0.0.5"), ("255.255.255.255/31", "255.255.255.254/31 2 255.255.255.254 255.255.255.255"),
+            ("192.168.1.0", "Falta o tamanho, por exemplo 192.168.1.0/24"), ("10.0.0.0/16", "Faixa grande demais, use /22 ou menor"),
+            ("10.0.0.0/33", "Faixa inválida"), ("192.168.1.300/24", "Faixa inválida"), ("", "Use o formato 192.168.1.0/24") })
+            Ok(Sub(t.Item1) == t.Item2, "subnet \"" + t.Item1 + "\": " + Sub(t.Item1));
+
         // listas: gravar e ler de volta sem perder nada
         Disco.Pasta = Path.Combine(Path.GetTempPath(), "sonda-teste-" + Guid.NewGuid().ToString("N"));
         var s = new Sessao(new Config().Validar());
@@ -75,6 +83,11 @@ static class Testes
         Ok(e[0].Online && e[0].PortaTexto == "aberta", "ping local e porta aberta");
         Ok(e[1].Online, "TCP aberto"); Ok(e[2].St == Estado.Offline, "TCP fechado: " + e[2].Dica);
         Ok(e[3].St == Estado.Offline && e[3].Motivo == Host.SemDns, "nome inexistente: " + e[3].Dica); Ok(e[4].Online && e[4].IpTexto == "127.0.0.1", "nome resolvido");
+
+        var s5 = new Sessao(new Config().Validar()) { Varredura = true }; s5.Incluir(Leitor.Subnet("127.0.0.1/32", out _, out _), null);
+        for (int i = 0; i < 10 && s5.Hosts[0].Nome == "127.0.0.1"; i++) s5.Rodar().Wait();
+        Ok(s5.Hosts[0].Online && s5.Hosts[0].Nome != "127.0.0.1" && s5.Hosts[0].Endereco == "127.0.0.1", "subnet busca o nome de quem responde");
+        Ok(Rede.SubnetLocal() == "" || Leitor.Subnet(Rede.SubnetLocal(), out _, out _) != null, "subnet deste PC é válida");
 
         Console.WriteLine(falhas == 0 ? "\nTudo certo" : "\n" + falhas + " falha(s)");
         return falhas;
