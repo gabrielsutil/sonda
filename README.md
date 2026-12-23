@@ -1,36 +1,48 @@
 # Sonda
 
-App portátil para Windows que pinga vários PCs de uma vez e mostra quais estão online, por exemplo antes de aplicar atualizações. Um único executável, para Windows 10 e 11, sem instalação e sem administrador. Inspirado no PingInfoView, sem ligação com ele.
+A portable Windows app that pings multiple PCs at once and shows which ones are online, for example before applying updates. It is a single executable for Windows 10 and 11, with no installation and no administrator rights required. Inspired by PingInfoView, but not affiliated with it.
 
-- Destinos por texto, faixa de IP, CSV ou lista do PingInfoView
-- Ping, porta TCP e HTTP, com o motivo de cada falha
-- Listas, grupos e dependências entre hosts
-- Comandos do botão direito e ligar pela rede (Wake-on-LAN)
-- Log opcional e exportação em CSV
+The app interface is in Brazilian Portuguese.
 
-## Usar
+- Add targets from text, IP ranges, CSV or a PingInfoView list
+- Ping, TCP port and HTTP checks, with the reason for each failure
+- Lists, groups and dependencies between hosts
+- Right-click commands and Wake-on-LAN
+- Optional logging and CSV export
 
-Baixe o `Sonda.exe` em [Releases](https://github.com/gabrielsutil/sonda/releases), coloque em uma pasta sua e abra. Ao lado dele ficam `sonda.json` (opções), `listas\*.csv` e, se o log estiver ligado, `logs\`. Para remover, apague a pasta.
+## Usage
 
-Linha de comando: `Sonda.exe --lista "RH" --rodada 4 --porta 5985 --csv saida.csv`, ou `--arquivo pcs.csv` no lugar de `--lista`. Código de saída: 0 todos online, 1 algum offline, 2 erro.
+Download `Sonda.exe` from [Releases](https://github.com/gabrielsutil/sonda/releases), put it in a folder of your own and open it. The app keeps its files next to the executable: `sonda.json` (options), `listas\*.csv` (host lists) and, if logging is on, `logs\`. To remove the app, delete the folder.
 
-O executável ainda não é assinado. O Controle Inteligente de Aplicativos do Windows 11 bloqueia programas assim.
+Command line: `Sonda.exe --lista "HR" --rodada 4 --porta 5985 --csv output.csv`
 
-## Compilar
+| Option | Meaning |
+|---|---|
+| `--lista` | Name of a saved list |
+| `--arquivo` | File with the targets, such as `pcs.csv`; use it instead of `--lista` |
+| `--rodada` | Number of ping rounds (default: 4) |
+| `--porta` | TCP port to test as well |
+| `--csv` | Output file (required) |
 
-    dotnet build src -c Release        # gera src/bin/Release/net48/Sonda.exe
-    dotnet run --project testes        # verificação do núcleo
+Exit codes: 0 all hosts online, 1 at least one host offline, 2 error.
 
-Para testar em um PC com o Controle Inteligente de Aplicativos ligado: compile os dois projetos, ative a Área Restrita do Windows e abra `vm\sonda.wsb`. Os resultados ficam em `vm\saida\`. Os caminhos no `.wsb` são absolutos: ajuste para a sua pasta.
+The executable is not signed yet. Smart App Control in Windows 11 blocks unsigned programs.
 
-Para lançar uma versão, mude `Version` em `src/Sonda.csproj` e envie a tag correspondente, como `v0.1.0`.
+## Building
 
-## Privacidade
+    dotnet build src -c Release        # creates src/bin/Release/net48/Sonda.exe
+    dotnet run --project testes        # core checks
 
-A Sonda só se comunica com os hosts que você adiciona e com o DNS do Windows para resolver os nomes deles. Não envia estatísticas nem dados a terceiros.
+To test on a PC with Smart App Control turned on, build both projects, enable Windows Sandbox and open `vm\sonda.wsb`. The results are saved in `vm\saida\`. The paths in the `.wsb` file are absolute, so change them to match your folder.
+
+To release a version, change `Version` in `src/Sonda.csproj` and push the matching tag, such as `v0.1.0`.
+
+## Privacy
+
+Sonda only communicates with the hosts you add and with the DNS configured in Windows, to resolve their names. It does not send statistics or any data to third parties.
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-## Licença
+## License
 
 [MIT](LICENSE)
