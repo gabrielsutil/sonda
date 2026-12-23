@@ -1,0 +1,12 @@
+<Configuration>
+  <MemoryInMB>2048</MemoryInMB>
+  <Networking>Enable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <MappedFolders>
+    <MappedFolder><HostFolder>C:\Projetos\sonda\src\bin\Release\net48</HostFolder><SandboxFolder>C:\origem\app</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\Projetos\sonda\testes\bin\Debug\net48</HostFolder><SandboxFolder>C:\origem\testes</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\Projetos\sonda\vm</HostFolder><SandboxFolder>C:\origem\vm</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\Projetos\sonda\vm\saida</HostFolder><SandboxFolder>C:\saida</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+  </MappedFolders>
+  <LogonCommand><Command>cmd.exe /c start "Teste da Sonda" cmd.exe /k C:\origem\vm\testar.cmd</Command></LogonCommand>
+</Configuration>

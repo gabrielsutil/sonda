@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net48</TargetFramework><OutputType>Exe</OutputType><LangVersion>latest</LangVersion></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Leitor.cs;..\src\Nucleo.cs" />
+    <Reference Include="System.Web.Extensions" /><Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

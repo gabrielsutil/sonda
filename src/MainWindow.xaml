@@ -1,0 +1,126 @@
+<Window x:Class="Sonda.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:Sonda"
+        Title="Sonda" Icon="sonda.ico" MinWidth="820" MinHeight="480" WindowStartupLocation="CenterScreen" AllowDrop="True"
+        FontFamily="{StaticResource Fonte}" FontSize="14" Background="{DynamicResource Fundo}" Foreground="{DynamicResource Texto}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="40" GlassFrameThickness="1" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+  <Grid x:Name="raiz" Background="{DynamicResource Fundo}">
+    <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+
+    <DockPanel Background="{DynamicResource Barra}">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Style="{StaticResource Janela}" Content="&#xE8A7;" ToolTip="Modo compacto" AutomationProperties.Name="Modo compacto" Click="Compacto"/>
+        <Button Style="{StaticResource Janela}" Content="&#xE921;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar" Click="Minimizar"/>
+        <Button x:Name="bMax" Style="{StaticResource Janela}" Content="&#xE922;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar" Click="Maximizar"/>
+        <Button Style="{StaticResource Janela}" Tag="x" Content="&#xE8BB;" ToolTip="Fechar" AutomationProperties.Name="Fechar" Click="Fechar"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="12,0,0,0">
+        <Path Data="M2,16 V9 M6.5,16 V5 M11,16 V2 M15.5,16 V11" Stroke="{DynamicResource Destaque}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+        <TextBlock Text="Sonda" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,20,0"/>
+        <RadioButton x:Name="aTeste" Style="{StaticResource Aba}" GroupName="aba" Content="Teste" IsChecked="True" Checked="TrocarAba"/>
+        <RadioButton x:Name="aLog" Style="{StaticResource Aba}" GroupName="aba" Content="Registro" Checked="TrocarAba"/>
+        <RadioButton x:Name="aOpc" Style="{StaticResource Aba}" GroupName="aba" Content="Opções" Checked="TrocarAba"/>
+      </StackPanel>
+    </DockPanel>
+
+    <!-- Teste -->
+    <Grid x:Name="vTeste" Grid.Row="1">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel Margin="16,12">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <ComboBox x:Name="cModo" Width="156" SelectedValuePath="Tag" AutomationProperties.Name="Duração do teste" SelectionChanged="MudarModo"><ComboBoxItem Tag="0">Contínuo</ComboBoxItem><ComboBoxItem Tag="4">Uma rodada de 4</ComboBoxItem><ComboBoxItem Tag="10">Uma rodada de 10</ComboBoxItem></ComboBox>
+            <ComboBox x:Name="cPorta" Width="172" Margin="8,0" SelectedValuePath="Tag" AutomationProperties.Name="Testar também uma porta" SelectionChanged="MudarPorta"><ComboBoxItem Tag="0">Só ping</ComboBoxItem><ComboBoxItem Tag="5985">Ping e WinRM 5985</ComboBoxItem><ComboBoxItem Tag="3389">Ping e RDP 3389</ComboBoxItem><ComboBoxItem Tag="445">Ping e SMB 445</ComboBoxItem></ComboBox>
+            <Button x:Name="bRodar" Style="{StaticResource Primario}" MinWidth="92" ToolTip="F5" Click="Alternar"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <ComboBox x:Name="cLista" MinWidth="176" MaxWidth="280" FontWeight="SemiBold" AutomationProperties.Name="Lista de destinos" SelectionChanged="MudarLista" DropDownOpened="AbrirListas"/>
+            <Button Margin="8,0,0,0" Click="Adicionar"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE710;"/><TextBlock Text="Adicionar"/></StackPanel></Button>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel Margin="0,12,0,0">
+          <TextBox x:Name="tBusca" DockPanel.Dock="Right" Width="200" Tag="Buscar" ToolTip="Ctrl+F" AutomationProperties.Name="Buscar por nome, endereço ou grupo" TextChanged="Filtrar"/>
+          <StackPanel Orientation="Horizontal">
+            <Border CornerRadius="9" Background="{DynamicResource Relevo}" Padding="3"><StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="fTodos" Style="{StaticResource Filtro}" GroupName="filtro" IsChecked="True" Checked="Filtrar"/><RadioButton x:Name="fOn" Style="{StaticResource Filtro}" GroupName="filtro" Checked="Filtrar"/><RadioButton x:Name="fOff" Style="{StaticResource Filtro}" GroupName="filtro" Checked="Filtrar"/></StackPanel></Border>
+            <CheckBox x:Name="kOcultar" Content="Ocultar feitos" Margin="16,0" Click="Filtrar"/>
+            <Button x:Name="bCopiar" Click="Copiar"/><Button Content="Copiar CSV" Margin="8,0" Click="CopiarCsv"/><Button x:Name="bAcoes" Content="Ações" Click="Acoes"/>
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+
+      <DataGrid x:Name="tab" Grid.Row="1" Margin="8,0,0,0" AutomationProperties.Name="Destinos" Sorting="Ordenar" SelectionChanged="Selecionou" ContextMenuOpening="AbrirMenu" PreviewMouseRightButtonDown="BotaoDireito">
+        <DataGrid.ContextMenu><ContextMenu/></DataGrid.ContextMenu>
+        <DataGrid.GroupStyle><GroupStyle><GroupStyle.ContainerStyle><Style TargetType="GroupItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupItem">
+          <Expander IsExpanded="{Binding Name.Aberto,Mode=TwoWay}"><Expander.Template><ControlTemplate TargetType="Expander"><StackPanel>
+            <ToggleButton IsChecked="{Binding IsExpanded,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}" FocusVisualStyle="{StaticResource Foco}" AutomationProperties.Name="{Binding Name.Titulo}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+              <StackPanel Orientation="Horizontal" Height="40" Background="Transparent"><Path x:Name="s" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource Texto2}" StrokeThickness="1.5" Width="8" Height="8" VerticalAlignment="Center" Margin="12,4,12,0" RenderTransformOrigin="0.5,0.25"/>
+                <TextBlock Text="{Binding Name.Titulo}" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="{Binding Name.Info}" Style="{StaticResource Suave}" VerticalAlignment="Center" Margin="8,0"/></StackPanel>
+              <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="False"><Setter TargetName="s" Property="RenderTransform"><Setter.Value><RotateTransform Angle="-90"/></Setter.Value></Setter></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
+            <ContentPresenter x:Name="c"/></StackPanel>
+            <ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="False"><Setter TargetName="c" Property="Visibility" Value="Collapsed"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Expander.Template>
+            <ItemsPresenter/></Expander></ControlTemplate></Setter.Value></Setter></Style></GroupStyle.ContainerStyle></GroupStyle></DataGrid.GroupStyle>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Feito" Width="56" CanUserResize="False"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Feito,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Feito" Focusable="False"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Estado" SortMemberPath="estado" Width="216"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+            <StackPanel Orientation="Horizontal" ToolTip="{Binding Dica}"><Path Style="{StaticResource Simbolo}"/>
+              <TextBlock Text="{Binding EstadoTexto}"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Caiu}" Value="True"><Setter Property="Foreground" Value="{DynamicResource QuedaTexto}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger><DataTrigger Binding="{Binding Visual}" Value="Offline"><Setter Property="Foreground" Value="{DynamicResource Texto2}"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+              <TextBlock Text="{Binding MotivoTexto}" Style="{StaticResource Suave}" VerticalAlignment="Center" Margin="8,0,0,0"/></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Destino" SortMemberPath="nome" Width="1.2*" MinWidth="160"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+            <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding SubDica}"><Run Text="{Binding Nome,Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Sub,Mode=OneWay}" FontFamily="{StaticResource Mono}" FontSize="12"><Run.Style><Style TargetType="Run"><Setter Property="Foreground" Value="{DynamicResource Texto2}"/><Style.Triggers><DataTrigger Binding="{Binding Repetido}" Value="True"><Setter Property="Foreground" Value="{DynamicResource LentoTexto}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></Run.Style></Run></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Respostas" Width="*" MinWidth="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><l:Fita Host="{Binding}" Height="22"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn x:Name="colAgora" Header="Agora" SortMemberPath="agora" Width="84" HeaderStyle="{StaticResource CabDir}"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Agora}" HorizontalAlignment="Right"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Lento}" Value="True"><Setter Property="Foreground" Value="{DynamicResource LentoTexto}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Média" SortMemberPath="media" Width="80" HeaderStyle="{StaticResource CabDir}"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Media}" HorizontalAlignment="Right"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Perda" SortMemberPath="perda" Width="76" HeaderStyle="{StaticResource CabDir}"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Perda}" HorizontalAlignment="Right"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding PerdaAlta}" Value="True"><Setter Property="Foreground" Value="{DynamicResource QuedaTexto}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn x:Name="colPorta" SortMemberPath="porta" Width="104"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding PortaTexto}" Margin="8,0,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding PortaFechada}" Value="True"><Setter Property="Foreground" Value="{DynamicResource LentoTexto}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+      <StackPanel x:Name="vazio" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440"><TextBlock x:Name="vazioT" FontSize="18" FontWeight="SemiBold" TextAlignment="Center"/><TextBlock x:Name="vazioS" Style="{StaticResource Suave}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,16"/><Button x:Name="bVazio" Style="{StaticResource Primario}" HorizontalAlignment="Center" Click="AcaoVazio"/></StackPanel>
+
+      <Border x:Name="det" Grid.Row="2" Height="292" BorderBrush="{DynamicResource Linha}" BorderThickness="0,1,0,0" Visibility="Collapsed"><Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+        <DockPanel Margin="16,16,16,8"><StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8"><TextBlock x:Name="dNome" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="dEnd" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource Texto2}" VerticalAlignment="Center" Margin="12,0"/></StackPanel>
+          <l:Grafico x:Name="graf" ClipToBounds="True" AutomationProperties.Name="Gráfico de latência do destino selecionado"/></DockPanel>
+        <Border Grid.Column="1" BorderBrush="{DynamicResource Linha}" BorderThickness="1,0,0,0" Padding="16,12"><DockPanel>
+          <DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Style="{StaticResource SoIcone}" Content="&#xE8BB;" FontSize="11" ToolTip="Fechar detalhes" AutomationProperties.Name="Fechar detalhes" Click="FecharDetalhe"/><TextBlock x:Name="dVal" FontSize="28" FontWeight="SemiBold"/><TextBlock x:Name="dSub" Style="{StaticResource Suave}" VerticalAlignment="Bottom" Margin="8,0,0,6" TextTrimming="CharacterEllipsis"/></DockPanel>
+          <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="-4,12,-4,0"><Button x:Name="dPausa" Margin="4,0" Click="PausarUm"/><Button Content="Remover" Margin="4,0" Click="RemoverSel"/></UniformGrid>
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0"><TextBlock Text="Depende de" Style="{StaticResource Suave}" VerticalAlignment="Center" Margin="0,0,12,0"/><ComboBox x:Name="dPai" DisplayMemberPath="Nome" AutomationProperties.Name="Depende de" DropDownOpened="AbrirPais" SelectionChanged="MudarPai"><ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel></ComboBox></DockPanel>
+          <Grid x:Name="fatos" VerticalAlignment="Center"/>
+        </DockPanel></Border></Grid></Border>
+    </Grid>
+
+    <!-- Registro -->
+    <Grid x:Name="vLog" Grid.Row="1" Margin="24,24,24,16" MaxWidth="1200" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+      <DockPanel Grid.ColumnSpan="2" Margin="0,0,0,20"><Button DockPanel.Dock="Right" Content="Copiar registro" Click="CopiarLog"/><StackPanel><TextBlock Text="Registro" Style="{StaticResource Titulo}"/><TextBlock Text="Mudanças de estado desde que o app foi aberto" Style="{StaticResource Suave}"/></StackPanel></DockPanel>
+      <DataGrid x:Name="tabLog" Grid.Row="1" AutomationProperties.Name="Mudanças de estado" CanUserSortColumns="False"><DataGrid.Columns>
+        <DataGridTextColumn Header="Hora" Binding="{Binding Hora,Mode=OneWay}" Width="96"/><DataGridTextColumn Header="Destino" Binding="{Binding Nome}" Width="*"/><DataGridTextColumn Header="O que mudou" Binding="{Binding Texto}" Width="1.4*"/></DataGrid.Columns></DataGrid>
+      <TextBlock x:Name="logVazio" Grid.Row="1" Text="Nada mudou ainda" Style="{StaticResource Suave}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="1" Grid.Column="1" Margin="32,0,0,0">
+        <HeaderedContentControl Style="{StaticResource Opcao}" Header="Gravar log em arquivo" Tag="Desligado, o registro some ao fechar o app"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding GravarLog}" AutomationProperties.Name="Gravar log em arquivo" Click="MudarLog"/></HeaderedContentControl>
+        <HeaderedContentControl Style="{StaticResource Opcao}" Header="Gravar cada resposta" Tag="Desligado, grava só as mudanças de estado"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding LogTudo}" AutomationProperties.Name="Gravar cada resposta" Click="MudarLog"/></HeaderedContentControl>
+        <StackPanel x:Name="logArq" Margin="0,12,0,0"><TextBlock Text="Arquivo na pasta do app" Style="{StaticResource Suave}"/><TextBlock x:Name="logNome" FontFamily="{StaticResource Mono}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,12"/><Button Content="Abrir pasta" HorizontalAlignment="Left" Click="AbrirPastaLog"/></StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <!-- Opções -->
+    <ScrollViewer x:Name="vOpc" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False"><StackPanel MaxWidth="720" Margin="24,24,24,32">
+      <TextBlock Text="Opções" Style="{StaticResource Titulo}"/><TextBlock Text="Salvas em sonda.json, ao lado do executável" Style="{StaticResource Suave}"/>
+      <TextBlock Text="Teste" Style="{StaticResource Secao}"/>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Falhas seguidas para considerar offline" Tag="Com 1, qualquer pacote perdido já conta"><TextBox Width="88" Text="{Binding Falhas,UpdateSourceTrigger=Explicit}" LostKeyboardFocus="Numero" AutomationProperties.Name="Falhas seguidas para considerar offline"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Destacar respostas acima de" Tag="Em milissegundos"><TextBox Width="88" Text="{Binding Lento,UpdateSourceTrigger=Explicit}" LostKeyboardFocus="Numero" AutomationProperties.Name="Destacar respostas acima de, em milissegundos"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Tempo limite" Tag="Quanto esperar cada resposta, em milissegundos"><TextBox Width="88" Text="{Binding TempoLimite,UpdateSourceTrigger=Explicit}" LostKeyboardFocus="Numero" AutomationProperties.Name="Tempo limite em milissegundos"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Intervalo entre rodadas" Tag="Em segundos"><TextBox Width="88" Text="{Binding Intervalo,UpdateSourceTrigger=Explicit}" LostKeyboardFocus="Numero" AutomationProperties.Name="Intervalo entre rodadas em segundos"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Agrupar pela causa" Tag="Se um destino do qual outros dependem cair, os demais aparecem como Sem rota"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding Agrupar}" AutomationProperties.Name="Agrupar pela causa"/></HeaderedContentControl>
+      <TextBlock Text="Comandos do botão direito" Style="{StaticResource Secao}"/><TextBlock Text="Use {ip}, {nome} e {mac} no comando. Até 10 comandos." Style="{StaticResource Suave}" Margin="0,0,0,8"/>
+      <ItemsControl x:Name="lCmd" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+        <TextBox Text="{Binding Nome}" Tag="Nome" AutomationProperties.Name="Nome do comando" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Linha}" Tag="programa.exe {ip}" FontFamily="{StaticResource Mono}" FontSize="13" AutomationProperties.Name="Comando"/><Button Grid.Column="2" Style="{StaticResource SoIcone}" Content="&#xE8BB;" FontSize="11" HorizontalAlignment="Right" ToolTip="Remover comando" AutomationProperties.Name="Remover comando" Click="RemoverCmd"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      <Button x:Name="bCmd" Content="Novo comando" HorizontalAlignment="Left" Click="NovoCmd"/>
+      <TextBlock Text="Avisos" Style="{StaticResource Secao}"/>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Quando um destino offline ficar online" Tag="Útil para esperar um PC ligar ou voltar do reinício"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding AvisarVolta}" AutomationProperties.Name="Avisar quando um destino offline ficar online"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Quando um destino online cair"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding AvisarQueda}" AutomationProperties.Name="Avisar quando um destino online cair"/></HeaderedContentControl>
+      <HeaderedContentControl Style="{StaticResource Opcao}" Header="Tocar um som junto"><CheckBox Style="{StaticResource Chave}" IsChecked="{Binding Som}" AutomationProperties.Name="Tocar um som junto"/></HeaderedContentControl>
+    </StackPanel></ScrollViewer>
+
+    <Border Grid.Row="2" Background="{DynamicResource Barra}" BorderBrush="{DynamicResource Linha}" BorderThickness="0,1,0,0" Padding="16,0"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock x:Name="sTexto" Style="{StaticResource Suave}"/><TextBlock Text="Cole uma lista em qualquer lugar com Ctrl+V" Style="{StaticResource Suave}" Margin="24,0,0,0"/></StackPanel></Border>
+    <StackPanel x:Name="avisos" Grid.Row="1" Width="360" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16"/>
+  </Grid>
+</Window>

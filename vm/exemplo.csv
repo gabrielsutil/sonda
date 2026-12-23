@@ -1,0 +1,5 @@
+nome,endereco,grupo
+Este PC,127.0.0.1,Teste
+DNS publico,1.1.1.1,Teste
+Sem resposta,192.0.2.1,Teste
+Nome inexistente,pc-que-nao-existe.invalid,Teste

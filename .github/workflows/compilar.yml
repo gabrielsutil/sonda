@@ -1,0 +1,46 @@
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verificação do núcleo
+        run: dotnet run --project testes
+      - name: Compilar
+        shell: pwsh
+        run: |
+          dotnet build src -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $v = (Get-Item src/bin/Release/net48/Sonda.exe).VersionInfo.ProductVersion
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "A tag $env:GITHUB_REF_NAME não bate com a versão $v do Sonda.csproj" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sonda
+          path: src/bin/Release/net48/Sonda.exe
+          if-no-files-found: error
+
+  # A assinatura da SignPath entra entre os dois jobs quando o projeto for aceito.
+  lancar:
+    if: github.ref_type == 'tag'
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sonda
+      - run: gh release create "$GITHUB_REF_NAME" Sonda.exe --title "Sonda ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
