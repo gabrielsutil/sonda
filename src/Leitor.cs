@@ -54,7 +54,7 @@ namespace Sonda
         static string Texto(uint n) => $"{n >> 24}.{(n >> 16) & 255}.{(n >> 8) & 255}.{n & 255}";
         static bool Ip6(string s) => s.Contains(":") && Regex.IsMatch(s, @"^[0-9a-fA-F:.]+$")
             && IPAddress.TryParse(s, out var a) && a.AddressFamily == AddressFamily.InterNetworkV6;
-        static bool NomeOk(string s) => s.Length <= 253 && !Regex.IsMatch(s, @"^[0-9.]+$")
+        internal static bool NomeOk(string s) => s.Length <= 253 && !Regex.IsMatch(s, @"^[0-9.]+$")
             && Regex.IsMatch(s, @"^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*\.?$", IC);
         static bool PortaOk(string s) => int.TryParse(s, out var p) && p > 0 && p < 65536;
 
@@ -104,6 +104,20 @@ namespace Sonda
             }
             erro = Regex.IsMatch(a, "^[0-9.]+$") ? "IP inválido" : "Endereço não reconhecido";
             return null;
+        }
+        /// <summary>Endereços de uma subnet; "rede" sai normalizada, como 192.168.1.0/24 para 192.168.1.57/24.</summary>
+        public static List<Item> Subnet(string t, out string rede, out string erro)
+        {
+            rede = null; t = t.Trim();
+            var m = Regex.Match(t, @"^([0-9.]+)/([0-9]{1,2})$");
+            if (!m.Success) { erro = Ip4(t, out _) ? $"Falta o tamanho, por exemplo {t}/24" : "Use o formato 192.168.1.0/24"; return null; }
+            var l = Expandir(t, out erro);
+            if (l == null) return null;
+            Ip4(m.Groups[1].Value, out var n);
+            int bits = int.Parse(m.Groups[2].Value); long tam = 1L << (32 - bits);
+            rede = Texto((uint)(n / tam * tam)) + "/" + bits;
+            foreach (var x in l) x.Nome = x.Endereco;
+            return l;
         }
         static bool Vale(string a) => Expandir(a, out _) != null;
 

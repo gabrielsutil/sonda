@@ -1,5 +1,5 @@
 <Window x:Class="Sonda.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:Sonda"
-        Title="Sonda" Icon="sonda.ico" MinWidth="820" MinHeight="480" WindowStartupLocation="CenterScreen" AllowDrop="True"
+        Title="Sonda" Icon="sonda.ico" MinWidth="872" MinHeight="480" WindowStartupLocation="CenterScreen" AllowDrop="True"
         FontFamily="{StaticResource Fonte}" FontSize="14" Background="{DynamicResource Fundo}" Foreground="{DynamicResource Texto}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="40" GlassFrameThickness="1" CornerRadius="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
   <Grid x:Name="raiz" Background="{DynamicResource Fundo}">
@@ -34,6 +34,7 @@
           <StackPanel Orientation="Horizontal">
             <ComboBox x:Name="cLista" MinWidth="176" MaxWidth="280" FontWeight="SemiBold" AutomationProperties.Name="Lista de destinos" SelectionChanged="MudarLista" DropDownOpened="AbrirListas"/>
             <Button Margin="8,0,0,0" Click="Adicionar"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE710;"/><TextBlock Text="Adicionar"/></StackPanel></Button>
+            <Button Margin="8,0,0,0" Content="Subnet" ToolTip="Testar uma subnet inteira" Click="TestarSubnet"/>
           </StackPanel>
         </DockPanel>
         <DockPanel Margin="0,12,0,0">

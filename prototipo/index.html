@@ -242,6 +242,8 @@ dialog::backdrop{background:#0007}
 .cmd{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) 36px;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .cmd input:nth-child(2){font:13px var(--mono)}
 .cmd+.btn,.cmdh{margin:8px 0}.cmdh{color:var(--ink2);font-size:13px}
+.sm{width:min(440px,calc(100vw - 24px))}.nb{padding:0 24px}.nb label{display:block;font-weight:600;margin-bottom:8px}.nb input{width:100%;font-family:var(--mono)}.nb .hint{min-height:40px}.hint.bad{color:var(--downt)}
+@media(min-width:821px) and (max-width:920px){#mode{width:128px}}
 @media(max-width:1100px){.c-st{width:104px}.st small{display:none}.c-nm{width:232px}}
 @media(max-width:820px){.c-st{width:32px}.c-nm{width:144px}.det{height:auto}}
 @media(max-width:560px){.c-st{width:24px}.c-nm{width:96px}}
@@ -287,6 +289,7 @@ dialog::backdrop{background:#0007}
     <div class="tools">
       <select class="field" id="list" aria-label="Lista de destinos"></select>
       <button class="btn" id="add"><svg class="i"><use href="#i-plus"/></svg>Adicionar</button>
+      <button class="btn" id="sub" title="Testar uma subnet inteira">Subnet</button>
       <span class="gap"></span>
       <select class="field" id="mode" aria-label="Duração do teste"><option value="0">Contínuo</option><option value="4">Uma rodada de 4</option><option value="10">Uma rodada de 10</option></select>
       <select class="field" id="port" aria-label="Testar também uma porta"><option value="0">Só ping</option><option value="5985">Ping e WinRM 5985</option><option value="3389">Ping e RDP 3389</option><option value="445">Ping e SMB 445</option></select>
@@ -380,6 +383,12 @@ dialog::backdrop{background:#0007}
       <div class="prev" id="prev" tabindex="0" aria-labelledby="pvt"></div></div>
   </div>
   <footer><label id="lnl" hidden>Nome da lista <input class="field" id="ln"></label><label id="dgl">Grupo <input class="field" id="defg" placeholder="Opcional"></label><button class="btn" type="button" id="dc">Cancelar</button><button class="btn pri" type="submit" id="ok"></button></footer>
+</form></dialog>
+<dialog id="nd" class="sm" aria-labelledby="ndt"><form method="dialog" class="dlg" id="nf">
+  <header><h2 id="ndt">Testar subnet</h2><button class="ic" type="button" id="nx" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+  <div class="nb"><label for="net">Subnet</label><input class="field" id="net" value="192.168.1.0/24" placeholder="192.168.1.0/24" spellcheck="false" autocomplete="off" aria-describedby="nm">
+    <p class="hint" id="nm" role="status"></p></div>
+  <footer><button class="btn" type="button" id="nc">Cancelar</button><button class="btn pri" type="submit" id="nk"></button></footer>
 </form></dialog>
 <div class="menu" id="menu" role="menu" aria-label="Ações nos destinos selecionados" hidden></div>
 <div class="toasts" id="toasts" role="status"></div>
@@ -475,7 +484,7 @@ const sample=(h,i)=>{if(cut(h,i)||!h.icmp||Math.random()<h.loss)return -1;return
 const val=(h,i)=>i<h.start?undefined:h.hist[i-h.start];
 let port=5985;
 const open=(h,i)=>!!port&&h.type==='ICMP'&&h.ports.includes(port)&&!cut(h,i);
-function tick(t){const i=T.length;T.push(t);for(const h of H){const v=h.off?undefined:sample(h,i);h.hist.push(v);if(v>=0&&h.first===null)h.first=i;if(v>=0&&!h.mac&&h.ip.startsWith('10.0.'))h.mac=newMac()}return i}
+function tick(t){const i=T.length;T.push(t);for(const h of H){const v=h.off?undefined:sample(h,i);h.hist.push(v);if(v>=0&&h.first===null)h.first=i;if(v>=0&&h.rdns){h.name=h.rdns;h.rdns='';shown=null}if(v>=0&&!h.mac&&(h.net||h.ip.startsWith('10.0.')))h.mac=newMac()}return i}
 
 /* ---------- estados ---------- */
 const R={n:2,slow:100,sup:true};
@@ -496,7 +505,7 @@ function engine(){
   return{step,get}}
 let E=engine();
 const CHG=x=>x.to==='ok'?(x.back?'Voltou a responder':x.from==='wait'?'Online':'Ficou online'):x.to==='down'?(x.from==='ok'?'Caiu':'Offline')+': '+reason(x.h).toLowerCase():x.to==='dep'?'Sem rota, depende de '+(x.h.parent?.name||''):x.to==='off'?'Pausado':'';
-const note=L=>{for(const x of L){const w=CHG(x);if(w)EV.push({t:x.t,name:x.h.name,addr:x.h.addr,to:x.to,from:x.from,w})}};
+const note=L=>{for(const x of L){if(x.h.net&&x.from==='wait'&&x.to==='down')continue;const w=CHG(x);if(w)EV.push({t:x.t,name:x.h.name,addr:x.h.addr,to:x.to,from:x.from,w})}};
 const stOf=h=>E.get(h).st,isOn=h=>stOf(h)==='ok',isOff=h=>['down','dep'].includes(stOf(h));
 const reason=h=>h.ip?(E.get(h).seen?'Sem resposta':h.why):DNS;
 const isName=h=>h.type==='ICMP'&&!ipOk(h.addr)&&!v6Ok(h.addr);
@@ -555,7 +564,7 @@ function build(){
     if(gs.length<2||!shut.has(g))for(const h of L)out+=`<tr class="row${h.done?' done':''}" data-id="${h.id}"><td><input type="checkbox" class="ck" aria-label="Marcar ${esc(h.name)} como feito" ${h.done?'checked':''}></td><td></td><td><button class="nm" title="${esc(h.addr)}"><span>${esc(h.name)}</span>${sub(h)}</button></td><td class="strip"><canvas aria-hidden="true"></canvas></td><td class="n"></td><td class="n jt"></td><td class="n ls"></td><td class="c-pt"></td></tr>`});
   for(const h of picked)if(!vis.includes(h))picked.delete(h);
   $('rows').innerHTML=out;$('rows').querySelectorAll('.row').forEach(r=>refs.set(+r.dataset.id,{r,c:r.cells,cv:r.querySelector('canvas'),st:''}));
-  $('none').hidden=!!out;if(!out)$('none').innerHTML=H.length?'Nenhum destino corresponde ao filtro':'<b>Lista vazia</b><p>Cole nomes ou IPs com Ctrl+V, ou abra um CSV em Adicionar</p>';
+  $('none').hidden=!!out;if(!out)$('none').innerHTML=H.length?filt==='on'&&H.some(h=>h.net)&&!H.some(isOn)?running?'<b>Testando a subnet</b><p>Quem responder aparece aqui</p>':'<b>Ninguém respondeu</b><p>Confira a subnet. PCs com o ping bloqueado no firewall também não aparecem.</p>':'Nenhum destino corresponde ao filtro':'<b>Lista vazia</b><p>Cole nomes ou IPs com Ctrl+V, ou abra um CSV em Adicionar</p>';
   document.querySelectorAll('[data-sort]').forEach(b=>b.toggleAttribute('data-on',b.dataset.sort===sort));
   shown=key();paint()}
 // a lista só é refeita quando muda quem aparece
@@ -660,7 +669,8 @@ setInterval(()=>{if(!running||!H.length)return;const L=E.step(tick(Date.now()));
   const up=L.filter(x=>x.to==='ok'&&(x.from==='down'||x.from==='dep')),dn=L.filter(x=>x.to==='down'&&x.from==='ok');
   for(const[X,id,one,many]of[[up,'r-up','ficou online','ficaram online'],[dn,'r-down','caiu','caíram']])if(X.length&&$(id).checked){if($('r-som').checked)beep();const h=X[0].h;
     toast(X.length>1?X.length+' destinos '+many:h.name+(X[0].back?' voltou a responder':' '+one),X.length>1?X.map(x=>x.h.name).join(', '):h.ip||h.addr,'Ver',()=>go(h))}
-  if(left&&!--left){running=false;toast('Rodada concluída',H.filter(isOn).length+' online, '+H.filter(isOff).length+' offline')}
+  if(left&&!--left){running=false;const A=H,rm=A.some(h=>h.net)&&A.some(isOn)&&A.some(isOff);
+    toast('Rodada concluída',H.filter(isOn).length+' online, '+H.filter(isOff).length+' offline',rm&&'Remover offline',()=>{if(H===A)remove(H.filter(isOff))})}
   if(cur!==null&&cur<T.length-span)cur=null;
   refresh()},1000);
 
@@ -725,7 +735,7 @@ function insert(L){const N=L.map(x=>{const b=1+Math.random()*4,dn=/^[a-z]/i.test
 function dialog(t,nw=false){isNew=nw;map=null;if(t)$('txt').value=t;$('dlgt').textContent=nw?'Nova lista':'Adicionar a '+cl;$('lnl').hidden=!nw;$('dgl').hidden=nw;if(nw){let k=1;while(LISTS.has('Lista '+k))k++;$('ln').value='Lista '+k}preview();if(!$('dlg').open)$('dlg').showModal();$('txt').focus()}
 $('add').onclick=()=>dialog('');
 $('ex').onclick=()=>{$('txt').value='nome;endereco;grupo\nFIN-09;10.0.10.29;Financeiro\nFIN-10;10.0.10.30;Financeiro\nRECEPCAO;recepcao.empresa.example;Recepção\nTOTEM;10.0.0.300;Recepção\nSALA;10.0.14.1-4;Reunião';map=null;preview()};
-addEventListener('paste',e=>{if($('dlg').open||isMini||e.target.closest?.('input,textarea'))return;const t=e.clipboardData?.getData('text');if(t?.trim()){e.preventDefault();show('mon');dialog(t)}});
+addEventListener('paste',e=>{if(document.querySelector('dialog[open]')||isMini||e.target.closest?.('input,textarea'))return;const t=e.clipboardData?.getData('text');if(t?.trim()){e.preventDefault();show('mon');/^[\d.]+\/\d+$/.test(t.trim())?netDialog(t.trim()):dialog(t)}});
 $('txt').oninput=()=>{map=null;preview()};
 $('map').onchange=e=>{map={addr:+$('m-addr').value,name:+$('m-name').value,group:+$('m-group').value};const id=e.target.id;preview();$(id).focus()};
 const file=async f=>{if(!f)return;if(f.size>2e6)return toast('Arquivo grande demais','O limite do protótipo é 2 MB');const b=await f.arrayBuffer(),bom=new Uint8Array(b.slice(0,2));let t;if(bom[0]===255&&bom[1]===254)t=new TextDecoder('utf-16le').decode(b);else try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('windows-1252').decode(b)}$('txt').value=t;map=null;preview()};
@@ -737,6 +747,24 @@ $('form').onsubmit=e=>{if(!P.fresh.length){e.preventDefault();return}
   const g=isNew?'':$('defg').value.trim();const N=insert(P.fresh.map(x=>({...x,group:x.group||g})));N.forEach(h=>shut.delete(h.group));
   if(!running){running=true;left=+$('mode').value}filt='all';$('q').value='';$('txt').value='';map=null;opts();build();const f=refs.get(N[0].id);f?.r.scrollIntoView({block:'nearest'})};
 
+/* ---------- subnet ---------- */
+function subnet(t){ // devolve {id,L} ou uma mensagem de erro
+  const m=t.trim().match(/^([\d.]+)\/(\d{1,2})$/);if(!m)return ipOk(t.trim())?'Falta o tamanho, por exemplo '+t.trim()+'/24':'Use o formato 192.168.1.0/24';
+  const L=expand(m[0]);if(typeof L==='string')return L;
+  const z=2**(32-m[2]);return{id:n2ip(Math.floor(ip2n(m[1])/z)*z)+'/'+ +m[2],L}}
+function netCheck(){const n=subnet($('net').value),bad=typeof n==='string';
+  $('nm').textContent=bad?n:`${n.L[0].addr} a ${n.L[n.L.length-1].addr}. ${LISTS.has(n.id)?'A lista desta subnet será testada de novo.':'Cria uma lista só para esta subnet.'}`;
+  $('nm').classList.toggle('bad',bad);$('net').setAttribute('aria-invalid',bad);$('nk').disabled=bad;$('nk').textContent=bad?'Testar':'Testar '+plural(n.L.length,'endereço','endereços');return n}
+function netDialog(t){if(t)$('net').value=t;netCheck();$('nd').showModal();$('net').select()}
+$('sub').onclick=()=>netDialog();$('net').oninput=netCheck;$('nx').onclick=$('nc').onclick=()=>$('nd').close();
+$('nf').onsubmit=e=>{const n=netCheck();if(typeof n==='string'){e.preventDefault();return}
+  $('toasts').textContent=''; // um Desfazer antigo duplicaria os endereços
+  if(!LISTS.has(n.id))LISTS.set(n.id,[]);load(n.id);
+  // testar de novo mantém os marcados como feitos e traz de volta os removidos
+  const have=new Map(H.map(h=>[h.addr,h]));
+  H.splice(0,H.length,...n.L.map(({addr})=>{const b=.5+Math.random()*3;return have.get(addr)||mk({addr,name:addr,net:true,rdns:Math.random()<.8?'PC-'+addr.split('.').slice(2).join('-'):'',base:b,jit:b*.3,ev:Math.random()<.85?[[0,1e9]]:[]})}));
+  left=Math.max(4,R.n);filt='on';$('hide').checked=false;opts();build()};
+
 /* ---------- início ---------- */
 const start=d=>{
   if(d?.lists){LISTS.clear();for(const[n,L]of d.lists){const M=new Map(L.map(h=>[h.id,{...h,hist:[],parent:null}]));for(const h of L){uid=Math.max(uid,h.id);if(h.parent)M.get(h.id).parent=M.get(h.parent)||null}LISTS.set(n,[...M.values()])}
@@ -744,7 +772,7 @@ const start=d=>{
     Object.assign(R,d.R);if(d.C)CMDS=d.C;port=+$('port').value;T.push(Date.now());load(LISTS.has(d.cl)?d.cl:[...LISTS.keys()][0])}
   else{$('port').value=port;load('PCs do escritório');const now=Date.now();for(let i=0;i<96;i++)note(E.step(tick(now-(96-i)*1000)))}
   cmds();build()};
-const F=['mode','port','hide','rec','recw','r-n','r-slow','r-sup','r-up','r-down','r-som','txt','ln','defg'];
+const F=['mode','port','hide','rec','recw','r-n','r-slow','r-sup','r-up','r-down','r-som','txt','ln','defg','net'];
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({cl,R,C:CMDS,f:Object.fromEntries(F.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value])),lists:[...LISTS].map(([n,L])=>[n,L.map(h=>({...h,hist:[],parent:h.parent?.id||null}))])}));
 hot?.ready?hot.ready(start):start(hot?.data);
 const ro=new ResizeObserver(()=>refresh());ro.observe($('main'));

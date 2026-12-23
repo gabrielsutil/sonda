@@ -46,6 +46,8 @@ namespace Sonda
             Desenho.CursorMudou += () => { foreach (var h in s.Hosts) h.Avisar(); Detalhe(); CabecalhoAgora(); };
             SourceInitialized += (_, __) => Tema.Moldura(this);
             StateChanged += (_, __) => { bool m = WindowState == WindowState.Maximized; raiz.Margin = new Thickness(m ? 7 : 0); bMax.Content = m ? "\uE923" : "\uE922"; bMax.ToolTip = m ? "Restaurar" : "Maximizar"; };
+            tab.IsVisibleChanged += (_, __) => AjustarColunas();
+            tab.SizeChanged += (_, e) => { if (e.WidthChanged) AjustarColunas(); };
             var nomes = Disco.Nomes();
             Carregar(nomes.Contains(cfg.Lista) ? cfg.Lista : nomes.FirstOrDefault() ?? "Meus PCs");
         }
@@ -58,7 +60,7 @@ namespace Sonda
         }
 
         // ---- listas ----
-        void Carregar(string nome)
+        void Carregar(string nome, bool iniciar = true)
         {
             Gravar();
             carregando = true;
@@ -84,7 +86,7 @@ namespace Sonda
             ListarNomes();
             carregando = false;
             Remontar();
-            if (s.Hosts.Count > 0) Iniciar(); else Parar();
+            if (iniciar && s.Hosts.Count > 0) Iniciar(); else Parar();
         }
         void ListarNomes()
         {
@@ -136,6 +138,24 @@ namespace Sonda
             if (n.Count > 0) { Iniciar(); if (tab.Items.Contains(n[0])) tab.ScrollIntoView(n[0]); }
         }
 
+        void TestarSubnet(object o, RoutedEventArgs e) => Varrer(Rede.SubnetLocal());
+        void Varrer(string texto)
+        {
+            var d = new Subnet(texto) { Owner = this };
+            if (d.ShowDialog() != true) return;
+            Carregar(d.NomeLista, false);
+            s.Varredura = true;
+            // testar de novo mantém os feitos e traz de volta, no lugar certo, os endereços removidos
+            s.Incluir(d.Itens, Sujar);
+            var pos = d.Itens.Select((x, i) => new { x.Endereco, i }).ToDictionary(x => x.Endereco, x => x.i);
+            var ordem = s.Hosts.OrderBy(h => pos.TryGetValue(h.Endereco, out var i) ? i : int.MaxValue).ToList();
+            s.Hosts.Clear(); s.Hosts.AddRange(ordem);
+            Sujar(); Gravar(); ListarNomes();
+            carregando = true; fOn.IsChecked = true; kOcultar.IsChecked = cfg.OcultarFeitos = false; carregando = false;
+            Remontar(); Iniciar();
+            resta = Math.Max(4, cfg.Falhas); Barra();
+        }
+
         // ---- teste ----
         bool Rodando => parar != null;
         void Alternar(object o, RoutedEventArgs e) { if (Rodando) Parar(); else Iniciar(); }
@@ -165,7 +185,8 @@ namespace Sonda
                     if (resta > 0 && --resta == 0)
                     {
                         Parar();
-                        Avisar("Rodada concluída", $"{q.Hosts.Count(h => h.Online)} online, {q.Hosts.Count(h => h.Fora)} offline");
+                        Avisar("Rodada concluída", $"{q.Hosts.Count(h => h.Online)} online, {q.Hosts.Count(h => h.Fora)} offline",
+                            q.Varredura && q.Hosts.Any(h => h.Online) && q.Hosts.Any(h => h.Fora) ? "Remover offline" : null, () => Remover(q.Hosts.Where(h => h.Fora).ToList()));
                         return;
                     }
                     var espera = cfg.Intervalo * 1000 - (int)t.ElapsedMilliseconds;
@@ -176,10 +197,12 @@ namespace Sonda
         }
         void Rodada(List<Mudanca> m)
         {
-            foreach (var x in m) registro.Insert(0, x);
+            // endereço vazio de uma subnet não é notícia
+            var notas = s.Varredura ? m.Where(x => x.De != Estado.Testando || x.Para != Estado.Offline).ToList() : m;
+            foreach (var x in notas) registro.Insert(0, x);
             while (registro.Count > 5000) registro.RemoveAt(registro.Count - 1);
             logVazio.Visibility = registro.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Anotar(m);
+            Anotar(notas);
             foreach (var h in s.Hosts) h.Avisar();
             if (Chave() != chave || (m.Count > 0 && tab.Columns.Any(c => c.SortDirection != null))) Remontar(); else Barra();
             Desenho.Redesenhar();
@@ -211,6 +234,11 @@ namespace Sonda
         }
 
         // ---- tabela ----
+        /// <summary>Com grupos, a DataGrid calcula as larguras uma vez só, e no mínimo se abriu vazia. Reaplicar cada largura refaz a conta e mantém o ajuste do usuário.</summary>
+        void AjustarColunas() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, (Action)(() =>
+        {
+            if (tab.IsVisible) foreach (var c in tab.Columns) c.Width = new DataGridLength(c.Width.Value, c.Width.UnitType);
+        }));
         bool Passa(Host h)
         {
             var q = tBusca.Text.Trim();
@@ -283,6 +311,11 @@ namespace Sonda
             vazio.Visibility = vis == 0 ? Visibility.Visible : Visibility.Collapsed; tab.Visibility = vis == 0 ? Visibility.Hidden : Visibility.Visible;
             vazioT.Text = n == 0 ? "Esta lista está vazia" : "Nenhum destino com esse filtro";
             vazioS.Text = n == 0 ? "Cole nomes ou IPs com Ctrl+V, ou solte aqui um CSV, um TXT ou uma lista do PingInfoView" : "Mude a busca, o estado ou mostre os feitos";
+            if (n > 0 && s.Varredura && on == 0 && fOn.IsChecked == true)
+            {
+                vazioT.Text = Rodando ? "Testando a subnet" : "Ninguém respondeu";
+                vazioS.Text = Rodando ? "Quem responder aparece aqui" : "Confira a subnet. PCs com o ping bloqueado no firewall também não aparecem.";
+            }
             bVazio.Content = n == 0 ? "Adicionar destinos" : "Limpar filtros";
         }
         void AcaoVazio(object o, RoutedEventArgs e) { if (s.Hosts.Count == 0) Incluir(null, false); else LimparFiltros(); }
@@ -485,7 +518,7 @@ namespace Sonda
             bool ctrl = Keyboard.Modifiers == ModifierKeys.Control, texto = Keyboard.FocusedElement is TextBox, teste = aTeste.IsChecked == true;
             if (e.Key == Key.F5) Alternar(null, null);
             else if (ctrl && e.Key == Key.F && teste) { tBusca.Focus(); tBusca.SelectAll(); }
-            else if (ctrl && e.Key == Key.V && !texto) { string t = null; try { t = Clipboard.ContainsFileDropList() ? LerArquivo(Clipboard.GetFileDropList()[0]) : Clipboard.GetText(); } catch (System.Runtime.InteropServices.ExternalException) { } if (string.IsNullOrWhiteSpace(t)) return; Incluir(t, false); }
+            else if (ctrl && e.Key == Key.V && !texto) { string t = null; try { t = Clipboard.ContainsFileDropList() ? LerArquivo(Clipboard.GetFileDropList()[0]) : Clipboard.GetText(); } catch (System.Runtime.InteropServices.ExternalException) { } if (string.IsNullOrWhiteSpace(t)) return; if (System.Text.RegularExpressions.Regex.IsMatch(t.Trim(), "^[0-9.]+/[0-9]{1,2}$")) Varrer(t.Trim()); else Incluir(t, false); }
             else if (ctrl && e.Key == Key.C && tab.IsKeyboardFocusWithin) { var l = Selecionados; Colar(string.Join("\r\n", l.Select(h => h.Endereco)), Plural(l.Count, "endereço copiado", "endereços copiados"), "Um por linha"); }
             else if (e.Key == Key.Delete && tab.IsKeyboardFocusWithin) Remover(Selecionados);
             else if (e.Key == Key.Escape && teste && texto && tBusca.Text != "") tBusca.Text = "";

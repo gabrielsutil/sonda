@@ -5,6 +5,7 @@ A portable Windows app that pings multiple PCs at once and shows which ones are 
 The app interface is in Brazilian Portuguese.
 
 - Add targets from text, IP ranges, CSV or a PingInfoView list
+- Test a whole subnet, such as `192.168.1.0/24`, and see only the hosts that answered
 - Ping, TCP port and HTTP checks, with the reason for each failure
 - Lists, groups and dependencies between hosts
 - Right-click commands and Wake-on-LAN
